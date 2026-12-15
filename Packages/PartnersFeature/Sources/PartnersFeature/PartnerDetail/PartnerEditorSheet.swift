@@ -20,6 +20,7 @@ struct PartnerEditorSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(SyncCoordinator.self) private var syncCoordinator: SyncCoordinator?
     @Query(sort: \PartnerTag.name) private var allTags: [PartnerTag]
 
     @State private var draft: PartnerDraft
@@ -151,7 +152,7 @@ struct PartnerEditorSheet: View {
     }
 
     private func addInlineTag() {
-        let service = PartnerService(context: modelContext)
+        let service = PartnerService(context: modelContext, syncCoordinator: syncCoordinator)
         do {
             let tag = try service.findOrCreateTag(name: newTagName, colorToken: newTagColor)
             selectedTagIDs.insert(tag.id)
@@ -163,7 +164,7 @@ struct PartnerEditorSheet: View {
     }
 
     private func save() {
-        let service = PartnerService(context: modelContext)
+        let service = PartnerService(context: modelContext, syncCoordinator: syncCoordinator)
         let chosenTags = allTags.filter { selectedTagIDs.contains($0.id) }
         do {
             switch mode {

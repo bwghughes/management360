@@ -23,6 +23,7 @@ struct UpdateComposerSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(SyncCoordinator.self) private var syncCoordinator: SyncCoordinator?
 
     @State private var selectedPartnerID: UUID?
     @State private var draft: PartnerUpdateDraft
@@ -349,7 +350,7 @@ struct UpdateComposerSheet: View {
         finalDraft.followUpDate = includeFollowUp ? followUpDatePickerValue : nil
 
         let chosenParticipants = partner.sortedContacts.filter { selectedParticipantIDs.contains($0.id) }
-        let service = PartnerService(context: modelContext)
+        let service = PartnerService(context: modelContext, syncCoordinator: syncCoordinator)
 
         do {
             switch mode {

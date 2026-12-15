@@ -2,10 +2,10 @@ import Foundation
 import SwiftData
 import UniformTypeIdentifiers
 
-/// Binary attachment (image, PDF, document) stored via external storage so CloudKit syncs it as a CKAsset.
+/// Binary attachment (image, PDF, document) stored via external storage to keep timeline queries lightweight.
 @Model
 public final class UpdateAttachment {
-    /// Default 25 MB safety limit per attachment to keep CloudKit sync responsive.
+    /// Default 25 MB safety limit per attachment to keep local storage and future remote uploads responsive.
     public static let maxByteCount: Int64 = 25 * 1024 * 1024
 
     public var id: UUID = UUID()

@@ -29,7 +29,7 @@ public struct ExecutiveDashboardView: View {
         }
     }
 
-    private let syncMonitor: CloudKitSyncMonitor
+    private let syncCoordinator: SyncCoordinator
 
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Partner.name) private var partners: [Partner]
@@ -37,8 +37,8 @@ public struct ExecutiveDashboardView: View {
 
     @State private var selectedFilter: GridFilter = .all
 
-    public init(syncMonitor: CloudKitSyncMonitor) {
-        self.syncMonitor = syncMonitor
+    public init(syncCoordinator: SyncCoordinator) {
+        self.syncCoordinator = syncCoordinator
     }
 
     private var activePartners: [Partner] {
@@ -103,9 +103,6 @@ public struct ExecutiveDashboardView: View {
                     ContentUnavailableView("Partner Unavailable", systemImage: "building.2")
                 }
             }
-            .task {
-                await syncMonitor.refreshStatus()
-            }
         }
     }
 
@@ -124,9 +121,9 @@ public struct ExecutiveDashboardView: View {
             Spacer()
 
             TVStatusBadge(
-                text: syncMonitor.status.title,
-                systemImage: syncMonitor.status.systemImage,
-                color: syncMonitor.status == .syncingPrivateCloudKit ? .green : .orange
+                text: syncCoordinator.mode.title,
+                systemImage: syncCoordinator.mode.systemImage,
+                color: syncCoordinator.mode == .localOnly ? .blue : .green
             )
 
             #if DEBUG
@@ -188,7 +185,7 @@ public struct ExecutiveDashboardView: View {
                 .font(.title2.weight(.bold))
 
             if recentUpdates.isEmpty {
-                Text("Partner updates logged on iPhone or Mac will appear here automatically via iCloud.")
+                Text("Partner updates will appear here once logged or synced from your Mentor 360 backend.")
                     .font(.headline)
                     .foregroundStyle(.secondary)
                     .padding(32)

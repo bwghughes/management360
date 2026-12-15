@@ -114,7 +114,7 @@ struct PartnerServiceTests {
         #expect(partner.nextFollowUpSummary.isEmpty)
     }
 
-    @Test("Attachments enforce the 25 MB CloudKit guardrail")
+    @Test("Attachments enforce the 25 MB size guardrail")
     func attachmentSizeGuardrail() throws {
         let (_, service) = try makeService()
         let partner = try service.createPartner(PartnerDraft(name: "PulseHR"))
@@ -152,7 +152,7 @@ struct PartnerServiceTests {
         }
     }
 
-    @Test("Tags are deduplicated case-insensitively across concurrent creation")
+    @Test("Tags are deduplicated case-insensitively")
     func tagDeduplication() throws {
         let (container, service) = try makeService()
 
@@ -160,7 +160,7 @@ struct PartnerServiceTests {
         let tagB = try service.findOrCreateTag(name: "  enterprise ", colorToken: .blue)
         #expect(tagA.id == tagB.id)
 
-        // Simulate duplicate CloudKit merge from an offline device
+        // Simulate duplicate tags imported from an external source
         let duplicate = PartnerTag(name: "ENTERPRISE", colorToken: .orange)
         container.mainContext.insert(duplicate)
         let partner = try service.createPartner(PartnerDraft(name: "Demo Corp"), tags: [duplicate])
@@ -171,5 +171,29 @@ struct PartnerServiceTests {
         let remainingTags = try container.mainContext.fetch(FetchDescriptor<PartnerTag>())
         #expect(remainingTags.count == 1)
         #expect(partner.tags?.contains(where: { $0.id == tagA.id }) == true)
+    }
+
+    @Test("PartnerService emits SyncCoordinator events for remote Django hooks")
+    func syncCoordinatorEmitsMutationEvents() throws {
+        let container = try ModelContainerFactory.makeInMemoryContainer()
+        let coordinator = SyncCoordinator()
+        let service = PartnerService(context: container.mainContext, syncCoordinator: coordinator)
+
+        let partner = try service.createPartner(PartnerDraft(name: "Northstar"))
+        let contact = try service.addContact(ContactDraft(fullName: "Claire"), to: partner)
+        let update = try service.addUpdate(
+            PartnerUpdateDraft(title: "Kickoff", notes: "Initial sync"),
+            to: partner,
+            participants: [contact]
+        )
+        try service.setPartnerStatus(partner, to: .active)
+
+        #expect(coordinator.emittedEventCount == 4)
+        #expect(coordinator.recentEvents == [
+            .partnerCreated(id: partner.id),
+            .contactCreated(id: contact.id, partnerID: partner.id),
+            .updateCreated(id: update.id, partnerID: partner.id),
+            .partnerUpdated(id: partner.id)
+        ])
     }
 }

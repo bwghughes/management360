@@ -22,7 +22,7 @@ public enum PartnerServiceError: LocalizedError, Sendable, Equatable {
         case .attachmentTooLarge(let filename, let maxBytes, let actualBytes):
             let maxLabel = ByteCountFormatter.string(fromByteCount: maxBytes, countStyle: .file)
             let actualLabel = ByteCountFormatter.string(fromByteCount: actualBytes, countStyle: .file)
-            return "\(filename) is \(actualLabel), which exceeds the \(maxLabel) CloudKit attachment limit."
+            return "\(filename) is \(actualLabel), which exceeds the \(maxLabel) attachment size limit."
         }
     }
 }
@@ -187,14 +187,17 @@ public struct PartnerUpdateDraft: Sendable, Equatable {
 /// Domain service encapsulating all SwiftData write mutations and invariants for Mentor 360.
 ///
 /// Isolating writes here enforces invariants (single primary contact, denormalized follow-up
-/// and activity dates, attachment size limits, case-insensitive tag deduplication) and provides
-/// a clean seam for introducing `CKSyncEngine` / shared workspaces in a future release.
+/// and activity dates, attachment size limits, case-insensitive tag deduplication) and emits
+/// typed `PartnerSyncEvent` hooks via `SyncCoordinator` so a remote Django backend can be
+/// wired up without modifying SwiftUI views or SwiftData models.
 @MainActor
 public struct PartnerService {
     private let context: ModelContext
+    private let syncCoordinator: SyncCoordinator?
 
-    public init(context: ModelContext) {
+    public init(context: ModelContext, syncCoordinator: SyncCoordinator? = nil) {
         self.context = context
+        self.syncCoordinator = syncCoordinator
     }
 
     // MARK: - Partners
@@ -219,6 +222,7 @@ public struct PartnerService {
         partner.tags = tags
         context.insert(partner)
         try context.save()
+        syncCoordinator?.emit(.partnerCreated(id: partner.id))
         return partner
     }
 
@@ -238,29 +242,35 @@ public struct PartnerService {
         }
         partner.updatedAt = Date()
         try context.save()
+        syncCoordinator?.emit(.partnerUpdated(id: partner.id))
     }
 
     public func setPartnerStatus(_ partner: Partner, to status: PartnerStatus) throws {
         partner.status = status
         partner.updatedAt = Date()
         try context.save()
+        syncCoordinator?.emit(.partnerUpdated(id: partner.id))
     }
 
     public func setPartnerPriority(_ partner: Partner, to priority: PartnerPriority) throws {
         partner.priority = priority
         partner.updatedAt = Date()
         try context.save()
+        syncCoordinator?.emit(.partnerUpdated(id: partner.id))
     }
 
     public func setArchived(_ partner: Partner, isArchived: Bool) throws {
         partner.isArchived = isArchived
         partner.updatedAt = Date()
         try context.save()
+        syncCoordinator?.emit(.partnerUpdated(id: partner.id))
     }
 
     public func deletePartner(_ partner: Partner) throws {
+        let partnerID = partner.id
         context.delete(partner)
         try context.save()
+        syncCoordinator?.emit(.partnerDeleted(id: partnerID))
     }
 
     // MARK: - Contacts
@@ -302,6 +312,7 @@ public struct PartnerService {
         }
         partner.updatedAt = now
         try context.save()
+        syncCoordinator?.emit(.contactCreated(id: contact.id, partnerID: partner.id))
         return contact
     }
 
@@ -330,6 +341,9 @@ public struct PartnerService {
         contact.updatedAt = now
         contact.partner?.updatedAt = now
         try context.save()
+        if let partnerID = contact.partner?.id {
+            syncCoordinator?.emit(.contactUpdated(id: contact.id, partnerID: partnerID))
+        }
     }
 
     public func setPrimaryContact(_ contact: Contact) throws {
@@ -348,22 +362,28 @@ public struct PartnerService {
             contact.updatedAt = now
         }
         try context.save()
+        if let partnerID = contact.partner?.id {
+            syncCoordinator?.emit(.contactUpdated(id: contact.id, partnerID: partnerID))
+        }
     }
 
     public func deleteContact(_ contact: Contact) throws {
+        let contactID = contact.id
         let parentPartner = contact.partner
+        let parentPartnerID = parentPartner?.id
         let wasPrimary = contact.isPrimary
         context.delete(contact)
 
         if let parentPartner {
             if wasPrimary,
-               let nextContact = (parentPartner.contacts ?? []).first(where: { $0.id != contact.id }) {
+               let nextContact = (parentPartner.contacts ?? []).first(where: { $0.id != contactID }) {
                 nextContact.isPrimary = true
                 nextContact.updatedAt = Date()
             }
             parentPartner.updatedAt = Date()
         }
         try context.save()
+        syncCoordinator?.emit(.contactDeleted(id: contactID, partnerID: parentPartnerID))
     }
 
     // MARK: - Partner Updates & Attachments
@@ -418,6 +438,7 @@ public struct PartnerService {
 
         recomputeDerivedFields(for: partner, touchDate: now)
         try context.save()
+        syncCoordinator?.emit(.updateCreated(id: update.id, partnerID: partner.id))
         return update
     }
 
@@ -470,6 +491,7 @@ public struct PartnerService {
             recomputeDerivedFields(for: partner, touchDate: now)
         }
         try context.save()
+        syncCoordinator?.emit(.updateUpdated(id: update.id, partnerID: update.partner?.id))
     }
 
     public func toggleFollowUpCompleted(for update: PartnerUpdate) throws {
@@ -481,6 +503,7 @@ public struct PartnerService {
             recomputeDerivedFields(for: partner, touchDate: now)
         }
         try context.save()
+        syncCoordinator?.emit(.updateUpdated(id: update.id, partnerID: update.partner?.id))
     }
 
     /// Marks the partner's earliest open follow-up update as completed and refreshes denormalized dates.
@@ -495,10 +518,12 @@ public struct PartnerService {
         nextUpdate.updatedAt = now
         recomputeDerivedFields(for: partner, touchDate: now)
         try context.save()
+        syncCoordinator?.emit(.updateUpdated(id: nextUpdate.id, partnerID: partner.id))
     }
 
     public func deleteUpdate(_ update: PartnerUpdate) throws {
         let partner = update.partner
+        let partnerID = partner?.id
         let deletedID = update.id
         context.delete(update)
         if let partner {
@@ -506,6 +531,7 @@ public struct PartnerService {
             recomputeDerivedFields(for: partner, touchDate: Date())
         }
         try context.save()
+        syncCoordinator?.emit(.updateDeleted(id: deletedID, partnerID: partnerID))
     }
 
     /// Recalculates `lastUpdateAt`, `nextFollowUpDate`, and `nextFollowUpSummary` on a `Partner`.
@@ -555,6 +581,7 @@ public struct PartnerService {
         let tag = PartnerTag(name: trimmed, colorToken: colorToken)
         context.insert(tag)
         try context.save()
+        syncCoordinator?.emit(.tagUpserted(id: tag.id))
         return tag
     }
 
@@ -566,15 +593,18 @@ public struct PartnerService {
         tag.normalizedName = PartnerTag.normalize(trimmed)
         tag.colorToken = colorToken
         try context.save()
+        syncCoordinator?.emit(.tagUpserted(id: tag.id))
         try deduplicateTags()
     }
 
     public func deleteTag(_ tag: PartnerTag) throws {
+        let tagID = tag.id
         context.delete(tag)
         try context.save()
+        syncCoordinator?.emit(.tagDeleted(id: tagID))
     }
 
-    /// Merges duplicate tags that may occur if identical tags are created concurrently on offline devices.
+    /// Merges duplicate tags with identical normalized names.
     public func deduplicateTags() throws {
         let allTags = try context.fetch(FetchDescriptor<PartnerTag>(sortBy: [SortDescriptor(\.createdAt)]))
         var canonicalByKey: [String: PartnerTag] = [:]

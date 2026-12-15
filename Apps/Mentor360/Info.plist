@@ -24,10 +24,6 @@
 	<string>public.app-category.business</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Mentor 360 imports contact details you choose so you can add partner contacts without retyping.</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

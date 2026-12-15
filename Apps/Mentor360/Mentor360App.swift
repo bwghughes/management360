@@ -5,23 +5,21 @@ import SwiftUI
 
 @main
 struct Mentor360App: App {
-    private let bootstrapResult: ModelContainerFactory.BootstrapResult
-    @State private var syncMonitor: CloudKitSyncMonitor
+    private let modelContainer: ModelContainer
+    @State private var syncCoordinator: SyncCoordinator
 
     init() {
-        let result = ModelContainerFactory.makeAppContainer()
-        self.bootstrapResult = result
-        self._syncMonitor = State(initialValue: CloudKitSyncMonitor(bootstrapResult: result))
+        self.modelContainer = ModelContainerFactory.makeAppContainer()
+        let coordinator = SyncCoordinator()
+        // Register a Django `PartnerSyncHook` on `coordinator` when ready to sync remotely.
+        self._syncCoordinator = State(initialValue: coordinator)
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(syncMonitor: syncMonitor)
-                .task {
-                    await syncMonitor.refreshStatus()
-                }
+            RootView(syncCoordinator: syncCoordinator)
         }
-        .modelContainer(bootstrapResult.container)
+        .modelContainer(modelContainer)
         #if os(macOS)
         .defaultSize(width: 1120, height: 740)
         #endif

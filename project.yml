@@ -50,8 +50,6 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SUPPORTS_MACCATALYST: NO
         TARGETED_DEVICE_FAMILY: "1,2"
-        CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]: Apps/Mentor360/Entitlements/Mentor360-iOS.entitlements
-        CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]: Apps/Mentor360/Entitlements/Mentor360-iOS.entitlements
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Apps/Mentor360/Entitlements/Mentor360-macOS.entitlements
 
   Mentor360TV:
@@ -61,7 +59,6 @@ targets:
       - path: Apps/Mentor360TV
         excludes:
           - Info.plist
-          - Mentor360TV.entitlements
     dependencies:
       - package: Mentor360Core
       - package: DashboardTVFeature
@@ -70,7 +67,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.mentor360.tv
         PRODUCT_NAME: "Mentor 360 TV"
         INFOPLIST_FILE: Apps/Mentor360TV/Info.plist
-        CODE_SIGN_ENTITLEMENTS: Apps/Mentor360TV/Mentor360TV.entitlements
 
 schemes:
   Mentor360:

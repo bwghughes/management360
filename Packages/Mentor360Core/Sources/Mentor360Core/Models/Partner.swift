@@ -3,9 +3,8 @@ import SwiftData
 
 /// Root aggregate representing a partner organization in Mentor 360.
 ///
-/// Designed to satisfy SwiftData + CloudKit private sync rules (no unique constraints,
-/// default values on all non-optional fields, optional relationships) while carrying
-/// forward-compatible workspace metadata for future team sharing.
+/// Stored locally with SwiftData using stable UUIDs, timestamps, and optional relationships
+/// so records serialize cleanly to a remote Django backend via `SyncCoordinator` hooks.
 @Model
 public final class Partner {
     public var id: UUID = UUID()

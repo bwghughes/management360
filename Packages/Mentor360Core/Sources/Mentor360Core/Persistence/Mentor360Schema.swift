@@ -5,7 +5,7 @@ import SwiftData
 ///
 /// Establishing a `VersionedSchema` and `SchemaMigrationPlan` from v1 ensures
 /// future Mentor 360 modules (Pipeline/Deals, KPIs, Tasks, Mentors/Cohorts) can
-/// evolve the local and CloudKit-backed store safely.
+/// evolve the SwiftData store safely.
 public enum Mentor360SchemaV1: VersionedSchema {
     public static let versionIdentifier = Schema.Version(1, 0, 0)
 

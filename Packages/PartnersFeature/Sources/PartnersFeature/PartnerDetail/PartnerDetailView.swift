@@ -8,6 +8,7 @@ struct PartnerDetailView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
+    @Environment(SyncCoordinator.self) private var syncCoordinator: SyncCoordinator?
 
     @State private var isEditingPartner = false
     @State private var isAddingContact = false
@@ -366,7 +367,7 @@ struct PartnerDetailView: View {
 
     private func updateStatus(_ status: PartnerStatus) {
         do {
-            try PartnerService(context: modelContext).setPartnerStatus(partner, to: status)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).setPartnerStatus(partner, to: status)
         } catch {
             actionErrorMessage = error.localizedDescription
         }
@@ -374,7 +375,7 @@ struct PartnerDetailView: View {
 
     private func updatePriority(_ priority: PartnerPriority) {
         do {
-            try PartnerService(context: modelContext).setPartnerPriority(partner, to: priority)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).setPartnerPriority(partner, to: priority)
         } catch {
             actionErrorMessage = error.localizedDescription
         }
@@ -382,7 +383,7 @@ struct PartnerDetailView: View {
 
     private func toggleArchive() {
         do {
-            try PartnerService(context: modelContext).setArchived(partner, isArchived: !partner.isArchived)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).setArchived(partner, isArchived: !partner.isArchived)
         } catch {
             actionErrorMessage = error.localizedDescription
         }
@@ -390,7 +391,7 @@ struct PartnerDetailView: View {
 
     private func setPrimary(_ contact: Contact) {
         do {
-            try PartnerService(context: modelContext).setPrimaryContact(contact)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).setPrimaryContact(contact)
         } catch {
             actionErrorMessage = error.localizedDescription
         }
@@ -398,7 +399,7 @@ struct PartnerDetailView: View {
 
     private func deleteContact(_ contact: Contact) {
         do {
-            try PartnerService(context: modelContext).deleteContact(contact)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).deleteContact(contact)
         } catch {
             actionErrorMessage = error.localizedDescription
         }
@@ -406,7 +407,7 @@ struct PartnerDetailView: View {
 
     private func completeNextFollowUp() {
         do {
-            try PartnerService(context: modelContext).completeNextFollowUp(for: partner)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).completeNextFollowUp(for: partner)
         } catch {
             actionErrorMessage = error.localizedDescription
         }
@@ -414,7 +415,7 @@ struct PartnerDetailView: View {
 
     private func toggleFollowUp(_ update: PartnerUpdate) {
         do {
-            try PartnerService(context: modelContext).toggleFollowUpCompleted(for: update)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).toggleFollowUpCompleted(for: update)
         } catch {
             actionErrorMessage = error.localizedDescription
         }
@@ -422,7 +423,7 @@ struct PartnerDetailView: View {
 
     private func deleteUpdate(_ update: PartnerUpdate) {
         do {
-            try PartnerService(context: modelContext).deleteUpdate(update)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).deleteUpdate(update)
         } catch {
             actionErrorMessage = error.localizedDescription
         }

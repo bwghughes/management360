@@ -8,9 +8,9 @@ import SwiftUI
 /// Pipeline & Deals, Follow-up Tasks, Mentors & Cohorts) slot directly into this shell
 /// without modifying `PartnersFeature`.
 struct RootView: View {
-    let syncMonitor: CloudKitSyncMonitor
+    let syncCoordinator: SyncCoordinator
 
     var body: some View {
-        PartnersRootView(syncMonitor: syncMonitor)
+        PartnersRootView(syncCoordinator: syncCoordinator)
     }
 }

@@ -3,8 +3,7 @@ import SwiftData
 
 /// User-defined label for grouping partners across custom dimensions.
 ///
-/// Deduplicated case-insensitively via `normalizedName` in `PartnerService` since
-/// CloudKit does not permit `@Attribute(.unique)` constraints.
+/// Deduplicated case-insensitively via `normalizedName` in `PartnerService`.
 @Model
 public final class PartnerTag {
     public var id: UUID = UUID()

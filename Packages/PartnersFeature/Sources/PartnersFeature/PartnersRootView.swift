@@ -28,7 +28,7 @@ public struct PartnersRootView: View {
         }
     }
 
-    private let syncMonitor: CloudKitSyncMonitor
+    private let syncCoordinator: SyncCoordinator
 
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Partner.name) private var partners: [Partner]
@@ -49,8 +49,8 @@ public struct PartnersRootView: View {
     @State private var followUpNavigationPath = NavigationPath()
     #endif
 
-    public init(syncMonitor: CloudKitSyncMonitor) {
-        self.syncMonitor = syncMonitor
+    public init(syncCoordinator: SyncCoordinator) {
+        self.syncCoordinator = syncCoordinator
     }
 
     private var selectedPartner: Partner? {
@@ -63,11 +63,14 @@ public struct PartnersRootView: View {
     }
 
     public var body: some View {
-        #if os(macOS)
-        macOSLayout
-        #else
-        iOSLayout
-        #endif
+        Group {
+            #if os(macOS)
+            macOSLayout
+            #else
+            iOSLayout
+            #endif
+        }
+        .environment(syncCoordinator)
     }
 
     // MARK: - macOS Adaptive Split Layout
@@ -119,7 +122,7 @@ public struct PartnersRootView: View {
             }
         }
         .modifier(SharedSheetsModifier(
-            syncMonitor: syncMonitor,
+            syncCoordinator: syncCoordinator,
             partners: partners,
             isCreatingPartner: $isCreatingPartner,
             isShowingQuickUpdate: $isShowingQuickUpdate,
@@ -193,7 +196,7 @@ public struct PartnersRootView: View {
             .tag(SectionMode.followUps)
         }
         .modifier(SharedSheetsModifier(
-            syncMonitor: syncMonitor,
+            syncCoordinator: syncCoordinator,
             partners: partners,
             isCreatingPartner: $isCreatingPartner,
             isShowingQuickUpdate: $isShowingQuickUpdate,
@@ -344,7 +347,7 @@ public struct PartnersRootView: View {
 
     private func completeFollowUp(_ partner: Partner) {
         do {
-            try PartnerService(context: modelContext).completeNextFollowUp(for: partner)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).completeNextFollowUp(for: partner)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -352,7 +355,7 @@ public struct PartnersRootView: View {
 
     private func toggleArchive(_ partner: Partner) {
         do {
-            try PartnerService(context: modelContext).setArchived(partner, isArchived: !partner.isArchived)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).setArchived(partner, isArchived: !partner.isArchived)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -363,7 +366,7 @@ public struct PartnersRootView: View {
             selectedPartnerID = nil
         }
         do {
-            try PartnerService(context: modelContext).deletePartner(partner)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator).deletePartner(partner)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -371,7 +374,7 @@ public struct PartnersRootView: View {
 }
 
 private struct SharedSheetsModifier: ViewModifier {
-    let syncMonitor: CloudKitSyncMonitor
+    let syncCoordinator: SyncCoordinator
     let partners: [Partner]
 
     @Binding var isCreatingPartner: Bool
@@ -396,7 +399,7 @@ private struct SharedSheetsModifier: ViewModifier {
                 )
             }
             .sheet(isPresented: $isShowingSettings) {
-                SettingsSheetView(syncMonitor: syncMonitor)
+                SettingsSheetView(syncCoordinator: syncCoordinator)
             }
             .alert(
                 "Error",

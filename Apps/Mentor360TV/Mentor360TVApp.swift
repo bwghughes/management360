@@ -5,19 +5,20 @@ import SwiftUI
 
 @main
 struct Mentor360TVApp: App {
-    private let bootstrapResult: ModelContainerFactory.BootstrapResult
-    @State private var syncMonitor: CloudKitSyncMonitor
+    private let modelContainer: ModelContainer
+    @State private var syncCoordinator: SyncCoordinator
 
     init() {
-        let result = ModelContainerFactory.makeAppContainer()
-        self.bootstrapResult = result
-        self._syncMonitor = State(initialValue: CloudKitSyncMonitor(bootstrapResult: result))
+        self.modelContainer = ModelContainerFactory.makeAppContainer()
+        let coordinator = SyncCoordinator()
+        // Register a Django `PartnerSyncHook` / pull client on `coordinator` when ready.
+        self._syncCoordinator = State(initialValue: coordinator)
     }
 
     var body: some Scene {
         WindowGroup {
-            ExecutiveDashboardView(syncMonitor: syncMonitor)
+            ExecutiveDashboardView(syncCoordinator: syncCoordinator)
         }
-        .modelContainer(bootstrapResult.container)
+        .modelContainer(modelContainer)
     }
 }

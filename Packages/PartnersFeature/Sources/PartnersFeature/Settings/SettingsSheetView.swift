@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 
 struct SettingsSheetView: View {
-    let syncMonitor: CloudKitSyncMonitor
+    let syncCoordinator: SyncCoordinator
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -16,26 +16,22 @@ struct SettingsSheetView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("iCloud & CloudKit Sync") {
+                Section("Storage & Sync Hooks") {
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: syncMonitor.status.systemImage)
+                        Image(systemName: syncCoordinator.mode.systemImage)
                             .font(.title2)
                             .foregroundStyle(syncTintColor)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(syncMonitor.status.title)
+                            Text(syncCoordinator.mode.title)
                                 .font(.headline)
-                            Text(syncMonitor.status.detail)
+                            Text(syncCoordinator.mode.detail)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            Text("Container: \(syncMonitor.containerIdentifier)")
-                                .font(.caption2.monospaced())
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-
-                    Button("Refresh Sync Status") {
-                        Task {
-                            await syncMonitor.refreshStatus()
+                            if let lastSavedAt = syncCoordinator.lastSavedAt {
+                                Text("Last local save: \(lastSavedAt.formatted(date: .abbreviated, time: .shortened)) · \(syncCoordinator.emittedEventCount) events dispatched")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            }
                         }
                     }
                 }
@@ -105,9 +101,6 @@ struct SettingsSheetView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .task {
-                await syncMonitor.refreshStatus()
-            }
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 500)
@@ -115,17 +108,16 @@ struct SettingsSheetView: View {
     }
 
     private var syncTintColor: Color {
-        switch syncMonitor.status {
-        case .syncingPrivateCloudKit: .green
-        case .checking: .blue
-        case .noICloudAccount, .restricted, .temporarilyUnavailable, .localOnlyFallback: .orange
-        case .error: .red
+        switch syncCoordinator.mode {
+        case .localOnly: .blue
+        case .remoteConnected: .green
         }
     }
 
     private func addTag() {
         do {
-            try PartnerService(context: modelContext).findOrCreateTag(name: newTagName, colorToken: newTagColor)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator)
+                .findOrCreateTag(name: newTagName, colorToken: newTagColor)
             newTagName = ""
             statusMessage = "Tag saved."
         } catch {
@@ -135,7 +127,8 @@ struct SettingsSheetView: View {
 
     private func deleteTag(_ tag: PartnerTag) {
         do {
-            try PartnerService(context: modelContext).deleteTag(tag)
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator)
+                .deleteTag(tag)
         } catch {
             statusMessage = error.localizedDescription
         }
@@ -143,7 +136,8 @@ struct SettingsSheetView: View {
 
     private func deduplicateTags() {
         do {
-            try PartnerService(context: modelContext).deduplicateTags()
+            try PartnerService(context: modelContext, syncCoordinator: syncCoordinator)
+                .deduplicateTags()
             statusMessage = "Checked and merged any duplicate tags."
         } catch {
             statusMessage = error.localizedDescription

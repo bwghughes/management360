@@ -19,6 +19,7 @@ struct ContactEditorSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(SyncCoordinator.self) private var syncCoordinator: SyncCoordinator?
 
     @State private var draft: ContactDraft
     @State private var errorMessage: String?
@@ -120,7 +121,7 @@ struct ContactEditorSheet: View {
     }
 
     private func save() {
-        let service = PartnerService(context: modelContext)
+        let service = PartnerService(context: modelContext, syncCoordinator: syncCoordinator)
         do {
             switch mode {
             case .create(let partner, _):
